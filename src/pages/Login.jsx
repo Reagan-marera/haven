@@ -16,7 +16,7 @@ export default function Login() {
     try {
       const u = await login(form.email, form.password);
       toast("Welcome back, " + u.name);
-      nav(["admin", "super_admin"].includes(u.role) ? "/admin" : "/account");
+      nav(["admin", "super_admin"].includes(u.role) ? "/admin" : "/explore");
     } catch (err) { toast(err.message, "err"); }
     setBusy(false);
   };
