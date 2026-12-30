@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { useToast } from "../components/Toast.jsx";
 
-const isKenyaPhone = (v) => /^(?:(?:\+?254)|0)[17]\d{8}$/.test(String(v).replace(/\s/g, ""));
+const PHONE_RE = /^(\+?254|0)(7|1)\d{8}$/;
 
 export default function Register() {
   const { register, login } = useAuth();
@@ -14,13 +14,14 @@ export default function Register() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!isKenyaPhone(form.phone)) {
-      toast("Enter a valid Kenyan number: 07…, 01…, 2547…, 2541… or +254…", "err");
+    const phone = form.phone.replace(/[\s-]/g, "");
+    if (!PHONE_RE.test(phone)) {
+      toast("Enter a valid Kenyan phone: 07…, 01…, 2547… or +254…", "err");
       return;
     }
     setBusy(true);
     try {
-      await register(form);
+      await register({ ...form, phone });
       await login(form.email, form.password);
       toast("Account created — welcome!");
       nav("/account");
@@ -54,9 +55,7 @@ export default function Register() {
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
             required
           />
-          <div className="hint">
-            Accepts 07…, 01…, 2547…, 2541… or +254…. The host will call or SMS you about your stay.
-          </div>
+          <div className="hint">Accepts Safaricom/Airtel/Telkom numbers. The host will call or SMS you here.</div>
         </div>
 
         <div className="field">

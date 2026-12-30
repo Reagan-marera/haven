@@ -4,6 +4,8 @@ import { api } from "../api";
 import { useAuth } from "../auth.jsx";
 import { useToast } from "../components/Toast.jsx";
 
+const PHONE_RE = /^(\+?254|0)(7|1)\d{8}$/;
+
 export default function Account() {
   const { token, user } = useAuth();
   const toast = useToast();
@@ -23,16 +25,18 @@ export default function Account() {
   useEffect(() => { load(); }, [token]);
 
   const savePhone = async () => {
-    if (!/^(\+?254|0)7\d{8}$/.test(phoneInput.replace(/\s/g, ""))) {
-      toast("Enter a valid Kenyan phone: 2547XXXXXXXX or 07XXXXXXXX", "err");
+    const clean = phoneInput.replace(/[\s-]/g, "");
+    if (!PHONE_RE.test(clean)) {
+      toast("Enter a valid Kenyan phone: 07…, 01… or 254…", "err");
       return;
     }
     setSavingPhone(true);
     try {
-      await api("PATCH", "/api/auth/update-phone", token, { phone: phoneInput });
+      await api("PATCH", "/api/auth/update-phone", token, { phone: clean });
       toast("Phone updated", "ok");
       setEditingPhone(false);
-      window.location.reload();
+      // small delay then reload to refresh user in AuthProvider
+      setTimeout(() => window.location.reload(), 300);
     } catch (e) { toast(e.message, "err"); }
     setSavingPhone(false);
   };
@@ -68,6 +72,7 @@ export default function Account() {
                   <input
                     className="input"
                     value={phoneInput}
+                    placeholder="07XXXXXXXX, 01XXXXXXXX or 2547XXXXXXXX"
                     onChange={(e) => setPhoneInput(e.target.value)}
                   />
                   <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
@@ -110,7 +115,7 @@ export default function Account() {
               <div key={b.id} className="card">
                 <div className="flex-between">
                   <div>
-                    <b>Apartment #{b.apartment_id}</b>
+                    <b>{b.apartment_name || "Apartment #" + b.apartment_id}</b>
                     <div className="muted">{b.check_in} → {b.check_out} · {b.guests} guest(s)</div>
                   </div>
                   <div style={{ textAlign: "right" }}>
@@ -118,13 +123,26 @@ export default function Account() {
                     <div className="muted" style={{ marginTop: 6 }}>KES {Number(b.total_amount).toLocaleString()}</div>
                   </div>
                 </div>
+
                 {b.mpesa_receipt && (
-                  <div className="muted" style={{ marginTop: 8 }}>M-PESA receipt: <b>{b.mpesa_receipt}</b></div>
+                  <div className="muted" style={{ marginTop: 8 }}>
+                    M-PESA receipt: <b>{b.mpesa_receipt}</b>
+                  </div>
                 )}
+
                 <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {b.status === "paid" && <Link to={"/proof/" + b.id} className="btn sm">View proof</Link>}
+                  {b.status === "paid" && (
+                    <Link to={"/proof/" + b.id} className="btn sm">View proof</Link>
+                  )}
+                  {b.status === "approved" && b.apartment_slug && (
+                    <Link to={"/apartments/" + b.apartment_slug} className="btn accent sm">
+                      Pay Now
+                    </Link>
+                  )}
                   {["pending", "approved"].includes(b.status) && (
-                    <button className="btn danger sm" onClick={() => cancel(b)}>Cancel booking</button>
+                    <button className="btn danger sm" onClick={() => cancel(b)}>
+                      Cancel booking
+                    </button>
                   )}
                 </div>
               </div>
