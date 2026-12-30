@@ -11,9 +11,15 @@ export default function Account() {
   const toast = useToast();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState("");
   const [savingPhone, setSavingPhone] = useState(false);
+
+  // pay-now modal state
+  const [payBooking, setPayBooking] = useState(null);
+  const [payPhone, setPayPhone] = useState("");
+  const [paying, setPaying] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -35,7 +41,6 @@ export default function Account() {
       await api("PATCH", "/api/auth/update-phone", token, { phone: clean });
       toast("Phone updated", "ok");
       setEditingPhone(false);
-      // small delay then reload to refresh user in AuthProvider
       setTimeout(() => window.location.reload(), 300);
     } catch (e) { toast(e.message, "err"); }
     setSavingPhone(false);
@@ -48,6 +53,56 @@ export default function Account() {
       toast("Booking cancelled", "ok");
       load();
     } catch (e) { toast(e.message, "err"); }
+  };
+
+  const openPay = (b) => {
+    setPayBooking(b);
+    setPayPhone(user?.phone || "");
+    setPaying(false);
+  };
+
+  const closePay = () => {
+    if (paying) return;
+    setPayBooking(null);
+  };
+
+  const payNow = async () => {
+    if (!payBooking) return;
+    const clean = payPhone.replace(/[\s-]/g, "");
+    if (!PHONE_RE.test(clean)) {
+      toast("Enter a valid Kenyan phone: 07…, 01… or 254…", "err");
+      return;
+    }
+    setPaying(true);
+    try {
+      await api("POST", "/api/payments/stk-push", token, {
+        booking_id: payBooking.id,
+        phone: clean,
+      });
+      toast("STK sent — enter your M-PESA PIN on your phone");
+
+      let tries = 0;
+      const timer = setInterval(async () => {
+        tries++;
+        try {
+          const d = await api("GET", "/api/payments/status/" + payBooking.id, token);
+          if (d.status === "paid") {
+            clearInterval(timer);
+            setPaying(false);
+            toast("Payment confirmed ✓ — receipt emailed", "ok");
+            setPayBooking(null);
+            load();
+          } else if (tries >= 20) {
+            clearInterval(timer);
+            setPaying(false);
+            toast("Still waiting — refresh My bookings later", "err");
+          }
+        } catch { clearInterval(timer); setPaying(false); }
+      }, 3000);
+    } catch (e) {
+      setPaying(false);
+      toast(e.message, "err");
+    }
   };
 
   return (
@@ -134,10 +189,10 @@ export default function Account() {
                   {b.status === "paid" && (
                     <Link to={"/proof/" + b.id} className="btn sm">View proof</Link>
                   )}
-                  {b.status === "approved" && b.apartment_slug && (
-                    <Link to={"/apartments/" + b.apartment_slug} className="btn accent sm">
+                  {b.status === "approved" && (
+                    <button className="btn accent sm" onClick={() => openPay(b)}>
                       Pay Now
-                    </Link>
+                    </button>
                   )}
                   {["pending", "approved"].includes(b.status) && (
                     <button className="btn danger sm" onClick={() => cancel(b)}>
@@ -150,6 +205,42 @@ export default function Account() {
           </div>
         )}
       </section>
+
+      {/* Pay Now modal */}
+      {payBooking && (
+        <div className="modal-backdrop" onClick={closePay}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="section-title" style={{ fontSize: 22 }}>Pay with M-PESA</div>
+            <p className="muted" style={{ marginBottom: 16 }}>
+              {payBooking.apartment_name || ("Apartment #" + payBooking.apartment_id)} ·{" "}
+              {payBooking.check_in} → {payBooking.check_out} ·{" "}
+              <b>KES {Number(payBooking.total_amount).toLocaleString()}</b>
+            </p>
+            <div className="field">
+              <label>M-PESA phone</label>
+              <input
+                className="input"
+                value={payPhone}
+                placeholder="07XXXXXXXX, 01XXXXXXXX or 2547XXXXXXXX"
+                onChange={(e) => setPayPhone(e.target.value)}
+                autoFocus
+              />
+              <div className="hint">STK prompt will be sent to this number.</div>
+            </div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
+              <button className="btn ghost" onClick={closePay} disabled={paying}>Cancel</button>
+              <button className="btn accent" onClick={payNow} disabled={paying}>
+                {paying ? "Waiting for PIN…" : "Send STK push"}
+              </button>
+            </div>
+            {paying && (
+              <p className="muted" style={{ marginTop: 12, textAlign: "center" }}>
+                Check your phone for the M-PESA prompt, then enter your PIN. We'll confirm automatically.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
