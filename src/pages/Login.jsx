@@ -9,16 +9,25 @@ export default function Login() {
   const toast = useToast();
   const [form, setForm] = useState({ email: "", password: "" });
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const submit = async (e) => {
     e.preventDefault();
+    setError("");
     setBusy(true);
     try {
       const u = await login(form.email, form.password);
-      toast("Welcome back, " + u.name);
-      nav(["admin", "super_admin"].includes(u.role) ? "/admin" : "/explore");
-    } catch (err) { toast(err.message, "err"); }
-    setBusy(false);
+      const name = u?.name || u?.user?.name || "there";
+      const role = u?.role || u?.user?.role || "guest";
+      toast("Welcome back, " + name, "ok");
+      nav(["admin", "super_admin"].includes(role) ? "/admin" : "/account", { replace: true });
+    } catch (err) {
+      const msg = err?.message || "Sign in failed";
+      setError(msg);
+      toast(msg, "err");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -36,6 +45,8 @@ export default function Login() {
           <label>Password</label>
           <input className="input" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
         </div>
+
+        {error && <div className="warn-banner" style={{ marginBottom: 12 }}>{error}</div>}
 
         <button className="btn accent" style={{ width: "100%", justifyContent: "center" }} disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}

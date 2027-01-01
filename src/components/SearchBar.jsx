@@ -11,7 +11,9 @@ export default function SearchBar({ variant = "hero" }) {
   const [guests, setGuests] = useState("");
 
   useEffect(() => {
-    api("GET", "/api/locations", null).then((d) => setLocations(d.locations)).catch(() => {});
+    api("GET", "/api/locations", null)
+      .then((d) => setLocations(Array.isArray(d?.locations) ? d.locations : []))
+      .catch(() => setLocations([]));
   }, []);
 
   const submit = (e) => {
@@ -30,7 +32,9 @@ export default function SearchBar({ variant = "hero" }) {
         <label>Location</label>
         <select value={location} onChange={(e) => setLocation(e.target.value)}>
           <option value="">Anywhere</option>
-          {locations.map((l) => <option key={l.id} value={l.slug}>{l.name}</option>)}
+          {(locations || []).map((l) => (
+            <option key={l.id} value={l.slug}>{l.name}</option>
+          ))}
         </select>
       </div>
       <div className="sb-field">
@@ -43,7 +47,10 @@ export default function SearchBar({ variant = "hero" }) {
       </div>
       <div className="sb-field">
         <label>Guests</label>
-        <input type="number" min="1" placeholder="Any" value={guests} onChange={(e) => setGuests(e.target.value)} />
+        <input
+          type="number" min="1" placeholder="Any"
+          value={guests} onChange={(e) => setGuests(e.target.value)}
+        />
       </div>
       <button className="btn accent sb-submit">Search</button>
     </form>

@@ -10,62 +10,61 @@ export default function Home() {
 
   useEffect(() => {
     api("GET", "/api/apartments", null)
-      .then((d) => setFeatured(d.apartments.slice(0, 6)))
-      .catch(() => {});
+      .then((d) => setFeatured(Array.isArray(d?.apartments) ? d.apartments.slice(0, 6) : []))
+      .catch(() => setFeatured([]));
+
     api("GET", "/api/locations", null)
-      .then((d) => setLocations(d.locations))
-      .catch(() => {});
+      .then((d) => setLocations(Array.isArray(d?.locations) ? d.locations : []))
+      .catch(() => setLocations([]));
   }, []);
 
   return (
-    <div className="home">
-      <section className="hero hero-compact">
+    <>
+      <section className="hero">
         <div className="hero-inner">
           <div className="eyebrow">Accommodation • Short stays • Experiences</div>
-          <h1 className="hero-title">Welcome to Tranquil Haven Studios</h1>
-          <p className="hero-sub">
-            Where privacy, homeliness and tranquillity are our top priority.
-            Our studios are designed to be a peaceful and private escape from the
-            stress of everyday life — so you can indulge in some much-needed relaxation.
-          </p>
+          <h1>Stay somewhere you’ll remember.</h1>
+          <p>Curated apartments in Ngong, Zambia and Ongata Rongai. Beautiful spaces, simple booking.</p>
           <SearchBar variant="hero" />
         </div>
       </section>
 
-      <section className="section section-tight">
+      <section className="section">
         <div className="section-head">
           <h2>Explore by location</h2>
           <p className="muted">Pick a place and see what’s available.</p>
         </div>
-        <div className="grid cols-3">
-          {locations.map((l) => (
-            <Link key={l.id} to={"/locations/" + l.slug} className="loc-card">
-              <div className="loc-name">{l.name}</div>
-              <div className="loc-desc">{l.description || "Stays in " + l.name}</div>
-              <div className="loc-cta">Browse stays →</div>
-            </Link>
-          ))}
-        </div>
+        {(locations || []).length === 0 ? (
+          <div className="empty">Locations will appear here soon.</div>
+        ) : (
+          <div className="grid cols-3">
+            {(locations || []).map((l) => (
+              <Link key={l.id} to={"/locations/" + l.slug} className="loc-card">
+                <div className="loc-name">{l.name}</div>
+                <div className="loc-desc">{l.description || "Stays in " + l.name}</div>
+                <div className="loc-cta">Browse stays →</div>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
 
-      <section className="section section-tight">
+      <section className="section">
         <div className="section-head">
           <h2>Featured stays</h2>
           <p className="muted">A taste of what’s waiting.</p>
         </div>
-        {featured.length === 0 ? (
+        {(featured || []).length === 0 ? (
           <div className="empty">No apartments yet — check back soon.</div>
         ) : (
           <div className="grid cols-3">
-            {featured.map((apt) => (
-              <PropertyCard key={apt.id} apt={apt} />
-            ))}
+            {(featured || []).map((apt) => <PropertyCard key={apt.id} apt={apt} />)}
           </div>
         )}
-        <div style={{ textAlign: "center", marginTop: 20 }}>
+        <div style={{ textAlign: "center", marginTop: 28 }}>
           <Link to="/explore" className="btn primary">See all stays</Link>
         </div>
       </section>
-    </div>
+    </>
   );
 }
